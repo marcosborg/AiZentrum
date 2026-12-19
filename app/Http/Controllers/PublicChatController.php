@@ -32,12 +32,18 @@ class PublicChatController extends Controller
             ['type' => 'function', 'name' => 'get_products', 'description' => 'Consultar produtos por nome ou referência.', 'parameters' => ['type' => 'object', 'properties' => ['symbol' => ['type' => 'string']], 'required' => ['symbol'], 'additionalProperties' => false], 'strict' => true],
             ['type' => 'function', 'name' => 'send_email', 'description' => 'Enviar pedido de contacto confirmado pelo cliente à equipa comercial.', 'parameters' => ['type' => 'object', 'properties' => ['data' => ['type' => 'string']], 'required' => ['data'], 'additionalProperties' => false], 'strict' => true],
         ];
+        $model = match ((string) $assistant) {
+            '1', '2', '3' => 'gpt-6-luna',
+            default => config('services.openai.model', 'gpt-4o-mini'),
+        };
+
         try {
             $text = '';
             $emailSent = false;
             for ($round = 0; $round < 4; $round++) {
                 $response = Http::withToken($key)->timeout(40)->post('https://api.openai.com/v1/responses', [
-                    'model' => config('services.openai.model', 'gpt-4o-mini'),
+                    'model' => $model,
+                    ...($model === 'gpt-6-luna' ? ['reasoning' => ['effort' => 'none']] : []),
                     'instructions' => $instructions, 'input' => $input, 'tools' => $tools,
                     'store' => false, 'max_output_tokens' => 1800,
                 ]);
